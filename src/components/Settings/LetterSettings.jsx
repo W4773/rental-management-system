@@ -3,8 +3,7 @@ import { FileDown, RotateCcw, AlertTriangle, Upload, Trash2 } from 'lucide-react
 import { useUserSettings } from '../../hooks/useUserSettings'
 import Button from '../Common/Button'
 import {
-    LETTER_KINDS, buildLetterValues, renderTemplate, renderBody, SAMPLE_LETTER_INPUT, SAMPLE_INCREASE_INPUT,
-    generateCollectionLetter, generateIncreaseLetter
+    LETTER_KINDS, buildLetterValues, renderTemplate, renderBody
 } from '../../lib/letterTemplate'
 import { normalizeText } from '../../lib/paymentStatus'
 import { useApp } from '../../contexts/AppContext'
@@ -18,7 +17,6 @@ const Toggle = ({ label, checked, onChange }) => (
 
 export default function LetterSettings({ showToast, kind = 'collection' }) {
     const K = LETTER_KINDS[kind]
-    const isIncrease = kind === 'increase'
     const { settings: rawSettings, loading, updateSettings, uploadSignature } = useUserSettings()
     const { settings: appSettings } = useApp()
     const settings = useMemo(() => ({ ...(rawSettings || {}), display_name: appSettings?.display_name }), [rawSettings, appSettings?.display_name])
@@ -53,7 +51,7 @@ export default function LetterSettings({ showToast, kind = 'collection' }) {
         if (settings) setForm(K.resolve(settings[K.column]))
     }, [settings, K])
 
-    const sample = useMemo(() => (isIncrease ? SAMPLE_INCREASE_INPUT() : SAMPLE_LETTER_INPUT()), [isIncrease])
+    const sample = useMemo(() => K.sample(), [K])
     const values = useMemo(() => buildLetterValues({ ...sample, settings: settings || {} }), [sample, settings])
     const set = (patch) => setForm(prev => ({ ...prev, ...patch }))
 
@@ -92,9 +90,7 @@ export default function LetterSettings({ showToast, kind = 'collection' }) {
     }
 
     const handleTestPdf = async () => {
-        const doc = isIncrease
-            ? await generateIncreaseLetter({ ...sample, userSettings: settings || {}, letter: form })
-            : await generateCollectionLetter({ ...sample, payments: [], userSettings: settings || {}, letter: form })
+        const doc = await K.generate({ ...sample, userSettings: settings || {}, letter: form })
         doc.save(K.sampleFile)
     }
 
@@ -104,7 +100,7 @@ export default function LetterSettings({ showToast, kind = 'collection' }) {
         <form onSubmit={handleSave} className="space-y-6">
             <div>
                 <h3 className="text-[20px] font-bold text-gray-900 mb-1">{K.title}</h3>
-                <p className="text-sm text-gray-500">{isIncrease ? 'Plantilla para notificar al inquilino un aumento de alquiler.' : 'Plantilla para solicitar al inquilino los meses pendientes.'} Escribe el texto y usa variables como <code className="bg-gray-100 px-1 rounded">&lt;&lt;Nombre del inquilino&gt;&gt;</code>: se reemplazan solas con los datos de cada inquilino. {isIncrease ? 'Genérala con el botón "Generar carta" en el detalle de la propiedad.' : 'Genérala desde el detalle de la propiedad, Inquilinos o Finanzas.'}</p>
+                <p className="text-sm text-gray-500">{K.intro} Escribe el texto y usa variables como <code className="bg-gray-100 px-1 rounded">&lt;&lt;Nombre del inquilino&gt;&gt;</code>: se reemplazan solas con los datos de cada inquilino. {K.howTo}</p>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

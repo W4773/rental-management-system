@@ -116,17 +116,78 @@ export const DEFAULT_INCREASE_LETTER = {
 
 export const resolveIncreaseSettings = (saved) => ({ ...DEFAULT_INCREASE_LETTER, ...(saved || {}) })
 
-/** Both kinds of letter share this shape so Ajustes can edit either one with the same screen. */
+// ── Carta de desalojo / requisición del apartamento ──────────────────────────────────────────
+export const EVICTION_VARIABLES = [
+    ...LETTER_VARIABLES.filter(([n]) => SHARED_VARIABLES.includes(n)),
+    ['Fecha de entrega', 'Fecha límite para entregar el apartamento desocupado'],
+    ['Detalle del motivo', 'Frase "Motivo de la solicitud: ..." (vacío si no escribes un motivo)']
+]
+
+const EVICTION_FORMAL_BODY = `Estimado(a) <<Nombre del inquilino>>:
+
+Por medio de la presente, le requerimos formalmente el desalojo y la entrega de la propiedad <<Propiedad>> (<<Edificio>>), ubicada en <<Dirección>>, que usted ocupa en calidad de inquilino(a).
+
+<<Detalle del motivo>>
+
+Le solicitamos entregar el apartamento completamente desocupado a más tardar el <<Fecha de entrega>>, junto con todas las llaves, en las mismas condiciones en que lo recibió (salvo el desgaste normal por el uso) y con los pagos de alquiler y servicios al día.
+
+Para coordinar la inspección y la entrega, puede comunicarse al <<Teléfono>> o al correo <<Correo>>.
+
+Atentamente,`
+
+const EVICTION_CORDIAL_BODY = `Hola <<Nombre del inquilino>>:
+
+Esperamos que se encuentre muy bien. Le escribimos para informarle que necesitaremos disponer de la propiedad <<Propiedad>>, ubicada en <<Dirección>>, por lo que le pedimos entregarla desocupada a más tardar el <<Fecha de entrega>>.
+
+<<Detalle del motivo>>
+
+Para coordinar la entrega de las llaves y la revisión del apartamento, escríbanos al <<Teléfono>> y con gusto lo organizamos.
+
+Gracias por su comprensión y por haber sido parte de <<Empresa>>.
+
+Cordialmente,`
+
+export const EVICTION_PRESETS = {
+    formal: { label: 'Formal', subject: 'Requerimiento de desalojo y entrega del apartamento', body: EVICTION_FORMAL_BODY },
+    cordial: { label: 'Cordial', subject: 'Solicitud de entrega del apartamento', body: EVICTION_CORDIAL_BODY }
+}
+
+export const DEFAULT_EVICTION_LETTER = {
+    preset: 'formal',
+    subject: EVICTION_PRESETS.formal.subject,
+    body: EVICTION_PRESETS.formal.body,
+    letterhead: true,
+    showTable: false,
+    showSignature: true
+}
+
+export const resolveEvictionSettings = (saved) => ({ ...DEFAULT_EVICTION_LETTER, ...(saved || {}) })
+
+/** All kinds of letter share this shape so Ajustes can edit any of them with the same screen. */
 export const LETTER_KINDS = {
     collection: {
         key: 'collection', column: 'letter_settings', title: 'Carta de cobro',
         variables: LETTER_VARIABLES, presets: LETTER_PRESETS, defaults: DEFAULT_LETTER, resolve: resolveLetterSettings,
-        hasTable: true, sampleFile: 'Carta-de-cobro-ejemplo.pdf', migration: '008_letter_template.sql'
+        hasTable: true, sampleFile: 'Carta-de-cobro-ejemplo.pdf', migration: '008_letter_template.sql',
+        intro: 'Plantilla para solicitar al inquilino los meses pendientes.',
+        howTo: 'Genérala desde el detalle de la propiedad, Inquilinos o Finanzas.',
+        sample: () => SAMPLE_LETTER_INPUT(), generate: (args) => generateCollectionLetter({ ...args, payments: [] })
     },
     increase: {
         key: 'increase', column: 'increase_letter_settings', title: 'Carta de aumento',
         variables: INCREASE_VARIABLES, presets: INCREASE_PRESETS, defaults: DEFAULT_INCREASE_LETTER, resolve: resolveIncreaseSettings,
-        hasTable: false, sampleFile: 'Carta-de-aumento-ejemplo.pdf', migration: '013_increase_letter_template.sql'
+        hasTable: false, sampleFile: 'Carta-de-aumento-ejemplo.pdf', migration: '013_increase_letter_template.sql',
+        intro: 'Plantilla para notificar al inquilino un aumento de alquiler.',
+        howTo: 'Genérala con el botón "Generar carta" en el detalle de la propiedad.',
+        sample: () => SAMPLE_INCREASE_INPUT(), generate: (args) => generateIncreaseLetter(args)
+    },
+    eviction: {
+        key: 'eviction', column: 'eviction_letter_settings', title: 'Carta de desalojo',
+        variables: EVICTION_VARIABLES, presets: EVICTION_PRESETS, defaults: DEFAULT_EVICTION_LETTER, resolve: resolveEvictionSettings,
+        hasTable: false, sampleFile: 'Carta-de-desalojo-ejemplo.pdf', migration: '016_eviction_letter_template.sql',
+        intro: 'Plantilla para requerir al inquilino el desalojo y la entrega del apartamento.',
+        howTo: 'Genérala con el botón "Generar carta" en el detalle de la propiedad.',
+        sample: () => SAMPLE_EVICTION_INPUT(), generate: (args) => generateEvictionLetter(args)
     }
 }
 
@@ -145,9 +206,10 @@ export function describeMonths(keys = []) {
 const longDate = (d) => format(d, "d 'de' MMMM 'de' yyyy", { locale: es })
 
 /** Values for every variable, from one tenant's current situation. */
-export function buildLetterValues({ property, tenant, building, status, settings = {}, today = new Date(), increase = null, lateFee = null }) {
+export function buildLetterValues({ property, tenant, building, status, settings = {}, today = new Date(), increase = null, lateFee = null, eviction = null }) {
     const mora = lateFee?.total || 0
     const ownerName = settings.display_name || settings.landlord_name || 'Alquiler Pro'
+    const reason = (eviction?.reason || '').trim().replace(/\.+$/, '')
     return {
         'Nombre del inquilino': tenant?.name || '',
         'Cédula': tenant?.identity_number || '',
@@ -171,6 +233,10 @@ export function buildLetterValues({ property, tenant, building, status, settings
             'Fecha de vigencia': longDate(increase.effectiveDate),
             'Monto del aumento': money(increase.amount),
             'Nueva renta': money((parseFloat(property?.monthly_rent) || 0) + increase.amount)
+        } : {}),
+        ...(eviction ? {
+            'Fecha de entrega': longDate(eviction.deadline),
+            'Detalle del motivo': reason ? `Motivo de la solicitud: ${reason}.` : ''
         } : {})
     }
 }
@@ -194,6 +260,12 @@ export const SAMPLE_LETTER_INPUT = () => ({
     tenant: { name: 'Juan García López', identity_number: '001-1234567-8' },
     building: { name: 'Torre Duarte', address: 'Av. Duarte #112, Santo Domingo' },
     status: { monthsOwed: 3, overdueMonths: ['2026-07', '2026-08', '2026-09'], owedAmount: 48000 }
+})
+
+/** Sample data for the live preview of the eviction letter. */
+export const SAMPLE_EVICTION_INPUT = () => ({
+    ...SAMPLE_LETTER_INPUT(),
+    eviction: { deadline: addDays(new Date(), 90), reason: 'el propietario necesita disponer del apartamento' }
 })
 
 /** Sample data for the live preview of the increase letter. */
@@ -233,6 +305,15 @@ export function generateIncreaseLetter({ property, tenant, building, userSetting
     const cfg = resolveIncreaseSettings(letter)
     const values = buildLetterValues({ property, tenant, building, settings: userSettings, today, increase })
     return renderLetterPdf({ cfg, values, table: null, userSettings, today })
+}
+
+/** Builds the eviction letter PDF. `eviction` = { deadline: Date, reason?: string }. */
+export function generateEvictionLetter({ property, tenant, building, userSettings = {}, letter, eviction, today = new Date() }) {
+    const cfg = resolveEvictionSettings(letter)
+    const values = buildLetterValues({ property, tenant, building, settings: userSettings, today, eviction })
+    // A typed reason must never be dropped because the saved template lost its variable
+    const extraNote = /<<\s*detalle del motivo\s*>>/i.test(cfg.body) ? '' : values['Detalle del motivo']
+    return renderLetterPdf({ cfg, values, table: null, userSettings, today, extraNote })
 }
 
 /** Shared PDF layout: letterhead, addressee, subject, body, optional table, closing and signature. */
@@ -349,10 +430,11 @@ async function renderLetterPdf({ cfg, values, table, userSettings, today, extraN
 
     doc.setFontSize(8)
     doc.setTextColor(...PDF_COLORS.muted)
-    doc.text(`Alquiler Pro · Carta generada el ${dateLabel(today.toISOString().slice(0, 10))}`, w / 2, doc.internal.pageSize.getHeight() - 10, { align: 'center' })
+    doc.text(`Alquiler Pro · Carta generada el ${dateLabel(format(today, 'yyyy-MM-dd'))}`, w / 2, doc.internal.pageSize.getHeight() - 10, { align: 'center' })
     return doc
 }
 
 const safeName = (tenant) => (tenant?.name || 'inquilino').replace(/[^\p{L}\p{N}]+/gu, '-')
 export const letterFileName = (tenant) => `Carta-cobro-${safeName(tenant)}.pdf`
 export const increaseLetterFileName = (tenant) => `Carta-aumento-${safeName(tenant)}.pdf`
+export const evictionLetterFileName = (tenant) => `Carta-desalojo-${safeName(tenant)}.pdf`

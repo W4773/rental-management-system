@@ -24,6 +24,8 @@ import PayGasModal from '../components/Modals/PayGasModal'
 import PrintReceiptPrompt from '../components/Modals/PrintReceiptPrompt'
 import SendLetterPrompt from '../components/Modals/SendLetterPrompt'
 import IncreaseLetterModal from '../components/Modals/IncreaseLetterModal'
+import EvictionLetterModal from '../components/Modals/EvictionLetterModal'
+import { toSQLDate } from '../lib/dateUtils'
 import LateFeePrompt from '../components/Modals/LateFeePrompt'
 import ManualLateFeeModal from '../components/Modals/ManualLateFeeModal'
 import { billsForLetter, lateFeeForLetter, manualFeesOf, resolveLateFeeSettings, statusForLetter } from '../lib/lateFee'
@@ -95,6 +97,7 @@ export function AppProvider({ children }) {
     const [alertsOpen, setAlertsOpen] = useState(false)
     const [letterToSend, setLetterToSend] = useState(null)
     const [increaseLetter, setIncreaseLetter] = useState(null)
+    const [evictionLetter, setEvictionLetter] = useState(null)
     const [feePrompt, setFeePrompt] = useState(null)
     const [manualFee, setManualFee] = useState(null)
 
@@ -231,6 +234,25 @@ export function AppProvider({ children }) {
         }
     }
 
+    /** Downloads the eviction letter (Ajustes -> Carta de desalojo) for the deadline and reason typed in the modal. */
+    const generateEvictionLetterFor = async ({ property, tenant, deadline, reason }) => {
+        try {
+            const { generateEvictionLetter, evictionLetterFileName } = await import('../lib/letterTemplate')
+            const building = buildings.find(b => b.id === property.building_id) || null
+            const doc = await generateEvictionLetter({ property, tenant, building, userSettings: settings || {}, letter: settings?.eviction_letter_settings, eviction: { deadline, reason } })
+            const fileName = evictionLetterFileName(tenant)
+            doc.save(fileName)
+            const file = new File([doc.output('blob')], fileName, { type: 'application/pdf' })
+            logActivity({ action: 'document.eviction_letter', entityType: 'document', entityId: tenant.id, meta: { name: tenant.name, property_id: property.id, deadline: toSQLDate(deadline) } })
+            toastApi.success(`Carta de desalojo generada para ${tenant.name}`)
+            setEvictionLetter(null)
+            setLetterToSend({ file, tenant, property, eviction: { deadline } })
+        } catch (err) {
+            console.error('Error generating eviction letter:', err)
+            toastApi.error('No se pudo generar la carta: ' + err.message)
+        }
+    }
+
     // The server removes the dependants of a deleted property / building: reload just those tables
     const deleteProperty = async (...args) => {
         const res = await propsHook.deleteProperty(...args)
@@ -248,6 +270,7 @@ export function AppProvider({ children }) {
     const value = useMemo(() => ({
         generateLetter,
         openIncreaseLetter: (property, tenant) => property && tenant && setIncreaseLetter({ property, tenant }),
+        openEvictionLetter: (property, tenant) => property && tenant && setEvictionLetter({ property, tenant }),
         properties, tenants, payments, utilityReadings, buildings, settings, loading, metrics, alerts,
         activity: activityHook.entries,
         activityAvailable: activityHook.available,
@@ -293,6 +316,7 @@ export function AppProvider({ children }) {
                 }}
             />
             <IncreaseLetterModal data={increaseLetter} onClose={() => setIncreaseLetter(null)} onSubmit={generateIncreaseLetterFor} />
+            <EvictionLetterModal data={evictionLetter} onClose={() => setEvictionLetter(null)} onSubmit={generateEvictionLetterFor} />
             <LateFeePrompt data={feePrompt} onChoose={chooseLateFee} onClose={() => setFeePrompt(null)} />
             <ManualLateFeeModal data={manualFee} onApply={applyManualFee} onClear={clearManualFees} onClose={() => setManualFee(null)} />
             <SendLetterPrompt data={letterToSend} toast={toastApi} onClose={() => setLetterToSend(null)} />
