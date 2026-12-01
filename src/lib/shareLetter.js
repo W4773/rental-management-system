@@ -8,9 +8,14 @@ export function whatsappNumber(phone) {
     return null
 }
 
-export function letterMessage({ tenant, property, status, increase }) {
+const spokenDate = (d) => d.toLocaleDateString('es-DO', { day: 'numeric', month: 'long', year: 'numeric' })
+
+export function letterMessage({ tenant, property, status, increase, eviction }) {
+    if (eviction) {
+        return `Hola ${tenant?.name || ''}, le envío la carta de desalojo de ${property?.name || 'su propiedad'}: la entrega debe hacerse a más tardar el ${spokenDate(eviction.deadline)}. Quedo atento.`
+    }
     if (increase) {
-        const date = increase.effectiveDate.toLocaleDateString('es-DO', { day: 'numeric', month: 'long', year: 'numeric' })
+        const date = spokenDate(increase.effectiveDate)
         return `Hola ${tenant?.name || ''}, le envío la notificación de aumento del alquiler de ${property?.name || 'su propiedad'}: ${formatCurrency(increase.amount)} más al mes a partir del ${date}. Quedo atento.`
     }
     return `Hola ${tenant?.name || ''}, le envío la carta de cobro de ${property?.name || 'su propiedad'}: ${status?.monthsOwed ?? 0} mes(es) pendiente(s), total ${formatCurrency(status?.owedAmount || 0)}. Quedo atento.`

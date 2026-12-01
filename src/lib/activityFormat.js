@@ -80,6 +80,8 @@ function describe(entry, { properties = [], tenants = [], buildings = [] }) {
             return { kind: 'document', tone: 'update', title: 'Carta de cobro generada', subtitle: join(meta.name || tenant?.name, propName, meta.months ? `${meta.months} mes(es)` : '') }
         case 'document.increase_letter':
             return { kind: 'document', tone: 'update', title: 'Carta de aumento generada', subtitle: join(meta.name || tenant?.name, propName, meta.effective ? `desde ${meta.effective}` : '') }
+        case 'document.eviction_letter':
+            return { kind: 'document', tone: 'update', title: 'Carta de desalojo generada', subtitle: join(meta.name || tenant?.name, propName, meta.deadline ? `entrega ${meta.deadline}` : '') }
         default:
             return { kind: 'document', tone: 'update', title: entry.action, subtitle: '' }
     }

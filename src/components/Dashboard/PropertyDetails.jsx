@@ -47,7 +47,7 @@ const Section = ({ title, icon: Icon, right, children }) => (
 export default function PropertyDetails({ property, onDeleted }) {
     const {
         payments: allPayments, tenants, utilityReadings, buildings, settings,
-        openPayment, openProperty, openTenant, openReport, openPayGas, generateLetter, openIncreaseLetter,
+        openPayment, openProperty, openTenant, openReport, openPayGas, generateLetter, openIncreaseLetter, openEvictionLetter,
         deletePayment, deleteProperty, closeTenant, setMonthsState, clearMonthMarks, onDataChanged, refreshAll, toast
     } = useApp()
 
@@ -256,6 +256,12 @@ export default function PropertyDetails({ property, onDeleted }) {
                                                 <button type="button" role="menuitem" onClick={() => { setLetterMenu(false); openIncreaseLetter(property, activeTenant) }}
                                                     className="w-full text-left px-3 py-2.5 text-sm text-gray-700 hover:bg-brand-50">
                                                     Carta de notificación de aumento
+                                                </button>
+                                            </li>
+                                            <li role="none">
+                                                <button type="button" role="menuitem" onClick={() => { setLetterMenu(false); openEvictionLetter(property, activeTenant) }}
+                                                    className="w-full text-left px-3 py-2.5 text-sm text-gray-700 hover:bg-brand-50">
+                                                    Carta de desalojo / requisición del apartamento
                                                 </button>
                                             </li>
                                         </ul>

@@ -13,6 +13,7 @@ const TABS = [
     { id: 'invoice', label: 'Factura' },
     { id: 'letter', label: 'Carta de cobro' },
     { id: 'increase', label: 'Carta de aumento' },
+    { id: 'eviction', label: 'Carta de desalojo' },
     { id: 'charges', label: 'Cargos' },
     { id: 'team', label: 'Equipo' },
     { id: 'errors', label: 'Registro de errores' },
@@ -61,7 +62,7 @@ export default function Settings() {
 
     return (
         <div>
-            <main className={`${activeTab === 'letter' || activeTab === 'increase' ? 'max-w-6xl' : 'max-w-4xl'} mx-auto w-full`}>
+            <main className={`${['letter', 'increase', 'eviction'].includes(activeTab) ? 'max-w-6xl' : 'max-w-4xl'} mx-auto w-full`}>
                 <h1 className="text-xl font-bold text-ink mb-4">Configuración</h1>
 
                 {/* Tabs */}
@@ -154,6 +155,7 @@ export default function Settings() {
 
                     {activeTab === 'letter' && <LetterSettings kind="collection" showToast={showToast} />}
                     {activeTab === 'increase' && <LetterSettings kind="increase" showToast={showToast} />}
+                    {activeTab === 'eviction' && <LetterSettings kind="eviction" showToast={showToast} />}
 
                     {activeTab === 'charges' && <ChargesSettings showToast={showToast} />}
 
